@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>World metrics map</title>
+<meta name="claude:search" content="An interactive choropleth world map with four switchable metrics, a legend, tooltips, pan and zoom, and a country detail panel. The figures are approximate sample data.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f7f9fa;--sea:#dce8ee;--ink:#14252f;--mute:#566a76;--line:#c5d3da;--none:#b9c2c7;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101b22;--sea:#172a35;--ink:#e8f0f3;--mute:#9bb0bb;--line:#31464f;--none:#3d4c54;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101b22;--sea:#172a35;--ink:#e8f0f3;--mute:#9bb0bb;--line:#31464f;--none:#3d4c54;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*,*:before,*:after{box-sizing:inherit}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.4 "Source Sans 3",system-ui,sans-serif}
+h1,h2{font-family:"Bricolage Grotesque",system-ui,sans-serif;margin:0;line-height:1.1}h1{font-size:28px}h2{font-size:22px}
+p{margin:4px 0;color:var(--mute)}
+button,input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+button{cursor:pointer}button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px}
+#stage{position:relative;background:var(--sea);border-radius:10px;overflow:hidden;align-self:start}
+svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab}
+path{stroke:var(--sea);stroke-width:.6;vector-effect:non-scaling-stroke;transition:fill .5s,opacity .2s;cursor:pointer;outline:none}
+path:hover,path:focus-visible{stroke:var(--ink);stroke-width:1.5}
+path.sel{stroke:var(--ink);stroke-width:2.5}path.dim{opacity:.2}
+#zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px}
+#zoom button{min-width:36px}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 10px;border-radius:6px;font-size:14px;display:none;white-space:nowrap}
+#legend{display:flex;margin-top:8px}#legend div{flex:1;font-size:13px;color:var(--mute);cursor:default}
+#legend i{display:block;height:12px;margin-bottom:2px}
+aside{border-top:3px solid var(--ink);padding-top:10px}
+#find{width:100%;margin-bottom:12px}
+.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:8px 0}
+button.row[aria-pressed="true"]{background:none;color:inherit}
+.row span{display:flex;justify-content:space-between;gap:8px}.row small{color:var(--mute)}
+.bar{display:block;height:5px;background:var(--line);margin:4px 0}.bar b{display:block;height:100%;transition:width .4s}
+.big{font:700 40px "Bricolage Grotesque",system-ui,sans-serif;margin-top:8px}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<h1>World metrics map</h1>
+<p>Approximate, rounded sample figures for illustration. Check an official source before citing them.</p>
+<div id="tabs"></div>
+<main>
+<div>
+<div id="stage"><svg viewBox="0 0 960 500" role="group" aria-label="World map"></svg>
+<div id="zoom"><button data-z="1.6" aria-label="Zoom in">+</button><button data-z="0.625" aria-label="Zoom out">−</button><button data-z="0" aria-label="Reset view">⟲</button></div>
+<div id="tip"></div></div>
+<div id="legend"></div>
+<p id="note"></p>
+</div>
+<aside><input id="find" list="names" placeholder="Find a country" aria-label="Find a country"><datalist id="names"></datalist><div id="panel" aria-live="polite"></div></aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/datamaps@0.5.9/dist/datamaps.world.min.js"></script>
+<script>
+// code, GDP per person (US$ thousands), life expectancy, internet users %, renewable electricity %
+const RAW="USA 85 79 93 23;CAN 54 82 94 66;MEX 14 75 81 22;GTM 6 73 56 65;CUB 9 78 73 5;COL 8 77 77 74;VEN 4 73 62 78;PER 8 77 80 56;BRA 10 76 84 89;BOL 4 68 70 33;CHL 17 81 94 65;ARG 14 78 89 32;URY 23 78 90 92;PRY 6 74 78 100;ECU 7 77 73 75;GBR 53 81 96 47;IRL 104 83 97 40;FRA 46 83 87 28;ESP 34 84 95 57;PRT 28 82 86 63;DEU 56 81 93 53;ITA 39 84 87 39;NLD 68 82 97 48;BEL 56 82 94 29;CHE 104 84 97 65;AUT 58 82 95 80;NOR 88 83 99 99;SWE 57 83 95 68;FIN 54 82 93 53;DNK 68 82 99 82;ISL 82 83 99 100;POL 25 79 86 27;CZE 31 80 86 16;GRC 24 82 85 46;ROU 19 76 89 45;UKR 5 73 82 14;RUS 14 73 92 19;TUR 15 78 86 42;KAZ 14 74 93 12;CHN 13 78 78 31;MNG 7 72 84 9;JPN 33 84 87 23;KOR 36 83 97 9;IND 3 72 56 20;PAK 2 68 33 37;BGD 3 75 45 2;LKA 4 77 56 50;NPL 1 70 54 98;MMR 1 67 59 45;THA 7 76 90 17;VNM 4 75 78 43;MYS 12 76 98 19;IDN 5 71 69 19;PHL 4 70 75 22;AUS 65 83 97 35;NZL 48 82 96 85;PNG 3 66 27 28;SAU 33 79 100 1;ARE 50 83 100 7;IRN 5 77 80 6;IRQ 6 72 82 3;ISR 54 83 87 10;EGY 3 72 72 12;MAR 4 75 91 19;DZA 5 76 71 1;LBY 7 72 88 0;SDN 2 66 29 60;ETH 1 67 20 100;KEN 2 64 35 89;TZA 1 67 30 38;NGA 1 54 39 23;GHA 2 65 70 35;CIV 3 62 40 30;SEN 2 69 60 22;COD 1 62 30 99;AGO 2 65 45 75;ZMB 1 66 33 86;ZAF 6 66 76 14;NAM 4 67 62 90;BWA 8 69 81 1;MOZ 1 63 20 80;MDG 1 66 20 40";
+const M=[
+{n:"GDP per person",t:[2,5,10,20,45],f:v=>"$"+v+"k",c:d3.schemeYlGnBu[6]},
+{n:"Life expectancy",t:[65,70,75,79,82],f:v=>v+" years",c:d3.schemePuRd[6]},
+{n:"Internet users",t:[30,50,70,80,90],f:v=>v+"%",c:d3.schemePuBu[6]},
+{n:"Renewable power",t:[10,25,40,60,80],f:v=>v+"%",c:d3.schemeYlGn[6]}];
+const data=new Map(RAW.split(";").map(r=>{const[c,...v]=r.split(" ");return[c,v.map(Number)]}));
+let m=0,sel=null;
+const $=s=>document.querySelector(s),tip=$("#tip"),panel=$("#panel");
+(function(){
+if(!window.d3||!window.topojson||!window.Datamap){panel.textContent="The map libraries didn’t load. Reload the page to try again.";return}
+const topo=Datamap.prototype.worldTopo;
+const feats=topojson.feature(topo,topo.objects.world).features.filter(f=>f.id!=="ATA");
+const name=f=>f.properties.name,val=f=>data.get(f.id)?.[m];
+const bin=v=>d3.bisectRight(M[m].t,v),fill=v=>v==null?"var(--none)":M[m].c[bin(v)];
+const svg=d3.select("svg"),g=svg.append("g");
+const path=d3.geoPath(d3.geoNaturalEarth1().fitExtent([[8,8],[952,492]],{type:"FeatureCollection",features:feats}));
+const paths=g.selectAll("path").data(feats).join("path").attr("d",path).attr("tabindex",f=>data.has(f.id)?0:null).attr("aria-label",name)
+.on("pointermove",(e,f)=>{const r=$("#stage").getBoundingClientRect(),v=val(f);tip.textContent=name(f)+": "+(v==null?"no data":M[m].f(v));tip.style.display="block";
+tip.style.left=Math.max(0,Math.min(e.clientX-r.left+12,r.width-tip.offsetWidth))+"px";tip.style.top=Math.max(0,e.clientY-r.top-40)+"px"})
+.on("pointerleave",()=>tip.style.display="none")
+.on("click",(e,f)=>select(f))
+.on("keydown",(e,f)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(f)}});
+const zoom=d3.zoom().scaleExtent([1,10]).translateExtent([[0,0],[960,500]]).on("zoom",e=>{g.attr("transform",e.transform);tip.style.display="none"});
+svg.call(zoom);
+d3.selectAll("#zoom button").on("click",function(){const k=+this.dataset.z,t=svg.transition().duration(350);k?t.call(zoom.scaleBy,k):t.call(zoom.transform,d3.zoomIdentity)});
+function select(f,fly){sel=f;paths.classed("sel",d=>d===f);if(f)paths.filter(d=>d===f).raise();
+if(f&&fly){const[[a,b],[c,d]]=path.bounds(f),k=Math.max(1,Math.min(6,.5/Math.max((c-a)/960,(d-b)/500)));const[x,y]=path.centroid(f);
+svg.transition().duration(700).call(zoom.transform,d3.zoomIdentity.translate(480,250).scale(k).translate(-x,-y))}
+side()}
+const ranked=()=>feats.filter(f=>val(f)!=null).sort((a,b)=>val(b)-val(a));
+function row(label,right,v,i,on,pressed){const b=document.createElement("button");b.className="row";b.setAttribute("aria-pressed",pressed);
+b.innerHTML=`<span>${label}<small>${right}</small></span><i class="bar"><b style="width:${v}%;background:${M[i].c[4]}"></b></i>`;b.onclick=on;panel.append(b)}
+function side(){const list=ranked(),max=i=>d3.max(data.values(),d=>d[i]);panel.innerHTML="";
+if(!sel){panel.innerHTML=`<h2>Highest ${M[m].n.toLowerCase()}</h2><p>Select a country for details.</p>`;
+list.slice(0,8).forEach((f,i)=>row(`${i+1}. ${name(f)}`,M[m].f(val(f)),val(f)/max(m)*100,m,()=>select(f,true),false));return}
+const d=data.get(sel.id),h=document.createElement("div");
+if(d){const v=d[m],med=d3.median(list,val),rank=list.filter(f=>val(f)>v).length+1;
+h.innerHTML=`<h2>${name(sel)}</h2><div class="big">${M[m].f(v)}</div><p>${M[m].n}. Rank ${rank} of ${list.length}; the sample median is ${M[m].f(Math.round(med*10)/10)}.</p>`;panel.append(h);
+M.forEach((x,i)=>row(x.n,x.f(d[i]),d[i]/max(i)*100,i,()=>setMetric(i),i===m))}
+else{h.innerHTML=`<h2>${name(sel)}</h2><p>No sample data for this country. Pick a colored one.</p>`;panel.append(h)}
+const back=document.createElement("button");back.textContent="Back to ranking";back.style.marginTop="12px";back.onclick=()=>select(null);panel.append(back)}
+function setMetric(i){m=i;paths.style("fill",f=>fill(val(f)));
+[...$("#tabs").children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+const{t,f,c}=M[m],L=$("#legend");L.innerHTML="";
+c.forEach((col,j)=>{const e=document.createElement("div");e.innerHTML=`<i style="background:${col}"></i>${j?f(t[j-1])+(j===5?"+":""):"under "+f(t[0])}`;
+e.onpointerenter=e.onclick=()=>paths.classed("dim",d=>val(d)==null||bin(val(d))!==j);e.onpointerleave=()=>paths.classed("dim",false);
+if(m===1){e.lastChild.textContent=j?t[j-1]+(j===5?"+":""):"under "+t[0]}L.append(e)});
+paths.classed("dim",false);$("#note").textContent=(m===1?"Legend in years. ":"")+"Gray means no data. Hover or tap a legend color to isolate it.";side()}
+M.forEach((x,i)=>{const b=document.createElement("button");b.textContent=x.n;b.onclick=()=>setMetric(i);$("#tabs").append(b)});
+feats.filter(f=>data.has(f.id)).map(name).sort().forEach(n=>$("#names").append(new Option(n)));
+$("#find").oninput=e=>{const f=feats.find(f=>name(f).toLowerCase()===e.target.value.trim().toLowerCase());if(f){select(f,true);e.target.blur()}};
+setMetric(0);
+})();
+</script></body></html>
